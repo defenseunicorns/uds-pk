@@ -21,7 +21,7 @@ import (
 	"github.com/google/go-github/v92/github"
 	"github.com/spf13/cobra"
 	"github.com/zarf-dev/zarf/src/api/v1alpha1"
-	"go.yaml.in/yaml/v4"
+	"github.com/zarf-dev/zarf/src/api/v1beta1"
 )
 
 // CommandRunner interface for better testability
@@ -300,7 +300,7 @@ func ScanZarfYamlImages(zarfYamlScanOutDir string, options *CommonScanOptions, l
 	if err1 != nil {
 		return scanImagesResult, err1
 	}
-	pkgName := pkg.Metadata.Name
+	pkgName := pkg.name
 	log.Debug("Package name", slog.String("pkgName", pkgName))
 	tempDir, err := os.MkdirTemp("", "images")
 	if err != nil {
@@ -312,8 +312,7 @@ func ScanZarfYamlImages(zarfYamlScanOutDir string, options *CommonScanOptions, l
 	}
 
 	log.Debug("Temporary directory", slog.String("dir", tempDir))
-	flavorToImages := getImages(&pkg)
-	for flavor, images := range flavorToImages {
+	for flavor, images := range pkg.imagesByFlavor {
 		targetFlavorDir := path.Join(zarfYamlScanOutDir, flavor)
 		// TODO: cache image fetching and scanning so that we don't redo this on duplicates
 		scanImagesResult[flavor], err = scan.Images(images, targetFlavorDir, log, verbose, options.ExecCommand)
@@ -333,7 +332,7 @@ func ScanReleased(ctx *context.Context, outDirectory string, options *ScanReleas
 	if err1 != nil {
 		return sbomScanResults, err1
 	}
-	pkgName := pkg.Metadata.Name
+	pkgName := pkg.name
 	log.Debug("Package name", slog.String("pkgName", pkgName))
 	publicRepoUrl, err3 := determineRepositoryUrl(pkgName, options.Fetch.RepoOwner, options.Fetch.PublicPackagesPrefix, "packages/uds", log)
 	if err3 != nil {
@@ -374,7 +373,10 @@ func ScanReleased(ctx *context.Context, outDirectory string, options *ScanReleas
 		defer os.RemoveAll(tempDir) //nolint:errcheck
 	}
 
-	flavors := determineFlavors(&pkg)
+	flavors := make([]string, 0, len(pkg.imagesByFlavor))
+	for flavor := range pkg.imagesByFlavor {
+		flavors = append(flavors, flavor)
+	}
 	log.Debug("Flavors", slog.Any("flavors", flavors))
 
 	flavorToSboms, err := fetchSbomsForFlavors(ctx, client, packageUrls, flavors, options.Fetch.RepoOwner, tempDir, log)
@@ -569,41 +571,40 @@ func determineRepositoryUrl(pkgName string, repoOwner string, prefix string, pat
 	return fmt.Sprintf("%s/%s", prefix, pkgName), nil
 }
 
-func parseZarfYaml(options *CommonScanOptions) (v1alpha1.ZarfPackage, error) {
+type scanPackage struct {
+	name           string
+	imagesByFlavor map[string][]string
+}
+
+func parseZarfYaml(options *CommonScanOptions) (scanPackage, error) {
 	data, err := os.ReadFile(options.ZarfYamlLocation)
 	if err != nil {
-		return v1alpha1.ZarfPackage{}, err
+		return scanPackage{}, err
 	}
-	var pkg v1alpha1.ZarfPackage
-	if err := yaml.Unmarshal(data, &pkg); err != nil {
-		return v1alpha1.ZarfPackage{}, err
+	definition, err := utils.ParsePackage(data)
+	if err != nil {
+		return scanPackage{}, err
 	}
-	return pkg, nil
-}
-
-func getImages(pkg *v1alpha1.ZarfPackage) map[string][]string {
-	flavorToImages := make(map[string][]string)
-	for _, component := range pkg.Components {
-		if component.Only.Flavor != "" {
-			flavorToImages[component.Only.Flavor] = component.Images
+	result := scanPackage{imagesByFlavor: make(map[string][]string)}
+	switch pkg := definition.(type) {
+	case *v1alpha1.ZarfPackage:
+		result.name = pkg.Metadata.Name
+		for _, component := range pkg.Components {
+			if flavor := component.Only.Flavor; flavor != "" {
+				result.imagesByFlavor[flavor] = component.Images
+			}
 		}
-	}
-
-	return flavorToImages
-}
-
-func determineFlavors(pkg *v1alpha1.ZarfPackage) []string {
-	flavorSet := map[string]bool{}
-	for _, component := range pkg.Components {
-		if component.Only.Flavor != "" {
-			flavorSet[component.Only.Flavor] = true
+	case *v1beta1.Package:
+		result.name = pkg.Metadata.Name
+		for _, component := range pkg.Components {
+			if flavor := component.Selector.Flavor; flavor != "" {
+				result.imagesByFlavor[flavor] = component.GetImages()
+			}
 		}
+	default:
+		return scanPackage{}, fmt.Errorf("unsupported Zarf package type %T", definition)
 	}
-	flavors := make([]string, 0, len(flavorSet))
-	for flavor := range flavorSet {
-		flavors = append(flavors, flavor)
-	}
-	return flavors
+	return result, nil
 }
 
 func init() {
