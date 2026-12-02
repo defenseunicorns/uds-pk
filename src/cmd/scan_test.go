@@ -45,3 +45,24 @@ components:
 		})
 	}
 }
+
+func TestParseZarfV1Beta1CollectsImagesFromBothArchitectures(t *testing.T) {
+	const arm64 = "example.test/example:1.2.3@sha256:49fe35621b5260b4c9a965d30a69c4408be9faef92c1daa865c56ce8f90fde10"
+	const amd64 = "example.test/example:1.2.3@sha256:e5e4a6542d3d679d65f69418d9f3a251ab6798aacce4a8fb98576f73e13fb101"
+	const shared = "example.test/sidecar:1.2.3"
+	const definition = "apiVersion: zarf.dev/v1beta1\n" + `kind: ZarfPackageConfig
+metadata: {name: example}
+components:
+  - name: example
+    selector: {architecture: amd64, flavor: upstream}
+    images: [{name: '` + amd64 + `'}, {name: '` + shared + `'}]
+  - name: example
+    selector: {architecture: arm64, flavor: upstream}
+    images: [{name: '` + arm64 + `'}, {name: '` + shared + `'}]
+`
+	file := filepath.Join(t.TempDir(), "zarf.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(definition), 0600))
+	pkg, err := parseZarfYaml(&CommonScanOptions{ZarfYamlLocation: file})
+	require.NoError(t, err)
+	require.Equal(t, []string{amd64, shared, arm64}, pkg.imagesByFlavor["upstream"])
+}

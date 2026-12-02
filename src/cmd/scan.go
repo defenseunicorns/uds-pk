@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/defenseunicorns/uds-pk/src/compare"
@@ -598,7 +599,13 @@ func parseZarfYaml(options *CommonScanOptions) (scanPackage, error) {
 		result.name = pkg.Metadata.Name
 		for _, component := range pkg.Components {
 			if flavor := component.Selector.Flavor; flavor != "" {
-				result.imagesByFlavor[flavor] = component.GetImages()
+				images := result.imagesByFlavor[flavor]
+				for _, image := range component.GetImages() {
+					if !slices.Contains(images, image) {
+						images = append(images, image)
+					}
+				}
+				result.imagesByFlavor[flavor] = images
 			}
 		}
 	default:
