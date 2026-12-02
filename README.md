@@ -106,18 +106,12 @@ bundles:
 
 ### Zarf API Versions
 
-Package release commands read names and update versions using the package's declared `zarf.dev/v1alpha1` or `zarf.dev/v1beta1` schema. An omitted `apiVersion` uses the alpha schema. For static definitions, `release update-yaml` retains the API version and supported package fields, including beta image objects, component imports, and chart values. It reserializes the definition, so formatting and comments are not preserved.
+`uds-pk` can release `v1alpha1` and `v1beta1` packages. If `apiVersion` is missing, it reads the file as `v1alpha1`.
 
-Release commands require a single package source document. Multi-document streams and standalone `ZarfComponentConfig` definitions are rejected. Imported component resolution and standalone component releases are outside this release support.
+When `release update-yaml` changes the version in `zarf.yaml`, it writes the file back using the same API version. Supported fields like image objects, component imports, and chart values carry over. The rewrite drops comments and original formatting.
 
-If `zarf.tpl.yaml` uses `metadata.version: "[[ .VERSION ]]"`, render it with the selected release version.
+Release commands expect one package definition per file. They reject multi-document YAML and standalone `ZarfComponentConfig` files. Zarf resolves component imports when it builds the package.
 
-```bash
-release_version=$(uds-pk release show --version-only upstream) &&
-  zarf dev template --set "VERSION=$release_version"
-```
-
-For optional CI scans, report a skip when the selected package definition declares `apiVersion: zarf.dev/v1beta1`.
 
 ### Custom Helm Chart Versions
 
