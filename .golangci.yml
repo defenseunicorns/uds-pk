@@ -1,0 +1,12 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+---
+version: "2"
+
+linters:
+  exclusions:
+    rules:
+      # Remove this rule once release and scan drop support for v1alpha1 packages.
+      - linters: [staticcheck]
+        text: '^SA1019: "?github\.com/zarf-dev/zarf/src/api/v1alpha1"? is deprecated:'

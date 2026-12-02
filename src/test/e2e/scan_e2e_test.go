@@ -22,6 +22,7 @@ import (
 	"github.com/defenseunicorns/uds-pk/src/utils"
 	"github.com/google/go-github/v92/github"
 	"github.com/spf13/cobra"
+	"github.com/stretchr/testify/require"
 )
 
 func simulateGrype(args []string, stdout io.Writer, stderr io.Writer) {
@@ -164,9 +165,7 @@ func fakeExecCommand(command string, args ...string) utils.CommandRunner {
 	return &FakeCommand{cmd: command, args: args}
 }
 
-func writeZarfYaml(t *testing.T, dir string) string {
-	t.Helper()
-	content := `metadata:
+const alphaScanDefinition = `metadata:
   name: elasticsearch
 components:
   - name: c1
@@ -175,11 +174,67 @@ components:
     images:
       - example.com/opensource/bitnami/elasticsearch-exporter:1.9.0
 `
-	p := filepath.Join(dir, "zarf.yaml")
-	if err := os.WriteFile(p, []byte(content), 0644); err != nil {
-		t.Fatal(err)
-	}
+
+const betaScanDefinition = `apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: elasticsearch
+components:
+  - name: c1
+    selector:
+      flavor: registry1
+    images:
+      - name: example.com/opensource/bitnami/elasticsearch-exporter:1.9.0
+`
+
+func writeZarfYaml(t *testing.T, dir string) string {
+	t.Helper()
+	return writeScanDefinition(t, dir, "zarf.yaml", alphaScanDefinition)
+}
+
+func writeScanDefinition(t *testing.T, dir, name, content string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	require.NoError(t, os.WriteFile(p, []byte(content), 0644))
 	return p
+}
+
+func TestScanCommandsRejectBeta(t *testing.T) {
+	dir := t.TempDir()
+	writeScanDefinition(t, dir, "zarf.gen.yaml", betaScanDefinition)
+
+	for _, name := range []string{"images", "last-released", "compare"} {
+		t.Run(name, func(t *testing.T) {
+			outputDir := filepath.Join(dir, name)
+			_, stderr, err := e2e.UDSPKDir(dir, "scan", name, "--output-directory", outputDir)
+			require.Error(t, err)
+			require.Contains(t, stderr, `scanning Zarf packages with apiVersion "zarf.dev/v1beta1" is unsupported`)
+			require.NoDirExists(t, outputDir)
+		})
+	}
+}
+
+func TestScanDefinitionLookup(t *testing.T) {
+	dir := t.TempDir()
+	writeScanDefinition(t, dir, "zarf.gen.yaml", betaScanDefinition)
+	outputDir := filepath.Join(dir, "out")
+
+	t.Run("explicit missing path", func(t *testing.T) {
+		_, stderr, err := e2e.UDSPKDir(dir, "scan", "images", "--output-directory", outputDir, "--zarf-yaml-path", "zarf.yaml")
+		require.Error(t, err)
+		require.Contains(t, stderr, "open zarf.yaml:")
+	})
+
+	writeScanDefinition(t, dir, "zarf.yaml", "metadata:\n  name: elasticsearch\n")
+	t.Run("static definition preferred", func(t *testing.T) {
+		stdout, stderr, err := e2e.UDSPKDir(dir, "scan", "images", "--output-directory", outputDir)
+		require.NoError(t, err, stdout, stderr)
+	})
+	t.Run("explicit generated definition", func(t *testing.T) {
+		_, stderr, err := e2e.UDSPKDir(dir, "scan", "images", "--output-directory", outputDir, "--zarf-yaml-path", "zarf.gen.yaml")
+		require.Error(t, err)
+		require.Contains(t, stderr, `scanning Zarf packages with apiVersion "zarf.dev/v1beta1" is unsupported`)
+	})
 }
 
 func TestScanCommand_EndToEnd(t *testing.T) {
@@ -240,7 +295,7 @@ func TestScanReleased_EndToEnd(t *testing.T) {
 
 	scanReleasedOptions := cmd.ScanReleasedOptions{}
 
-	scanReleasedOptions.Scan.ZarfYamlLocation = writeZarfYaml(t, tmp)
+	scanReleasedOptions.Scan.ZarfYamlLocation = writeScanDefinition(t, tmp, "zarf.yaml", "apiVersion: zarf.dev/v1alpha1\n"+alphaScanDefinition)
 	scanReleasedOptions.Scan.ExecCommand = fakeExecCommand
 	outDir := filepath.Join(tmp, "out")
 
