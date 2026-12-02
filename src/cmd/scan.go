@@ -277,13 +277,9 @@ func extractImageName(imageURL string) string {
 	// Remove the scheme prefix if present
 	imageURL = strings.TrimPrefix(imageURL, "registry:")
 	imageURL = strings.TrimPrefix(imageURL, "docker:")
-	// Remove the tag (after the colon)
-	imagePath := imageURL
-	if idx := strings.LastIndex(imageURL, ":"); idx != -1 {
-		imagePath = imageURL[:idx]
-	}
-	// Get the last segment (image name)
-	return filepath.Base(imagePath)
+	imagePath, _, _ := strings.Cut(imageURL, "@")
+	imageName, _, _ := strings.Cut(path.Base(imagePath), ":")
+	return imageName
 }
 
 func findMatchingScan(imageName string, releasedResults map[string]string, logger *slog.Logger) (string, bool) {

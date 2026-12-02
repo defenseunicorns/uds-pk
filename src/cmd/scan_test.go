@@ -4,6 +4,7 @@
 package cmd
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,4 +66,23 @@ components:
 	pkg, err := parseZarfYaml(&CommonScanOptions{ZarfYamlLocation: file})
 	require.NoError(t, err)
 	require.Equal(t, []string{amd64, shared, arm64}, pkg.imagesByFlavor["upstream"])
+}
+
+func TestDigestPinnedImageFindsReleasedScan(t *testing.T) {
+	const digest = "sha256:fa74354a9c5dd014c8dacee843eb9218fb13465d678d8b049e97bc26a69a1640"
+	const released = "/scans/cyberchef_10.19.4.json"
+	scans := map[string]string{"released": released}
+
+	for _, image := range []string{
+		"registry:ghcr.io/gchq/cyberchef:10.19.4",
+		"registry:ghcr.io/gchq/cyberchef@" + digest,
+		"registry:ghcr.io/gchq/cyberchef:11.5.0@" + digest,
+		"docker:localhost:5000/cyberchef",
+	} {
+		t.Run(image, func(t *testing.T) {
+			path, found := findMatchingScan(extractImageName(image), scans, slog.Default())
+			require.True(t, found, "expected a released scan for %s", image)
+			require.Equal(t, released, path)
+		})
+	}
 }
