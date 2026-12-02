@@ -81,6 +81,7 @@ func scanReleasedCmd() *cobra.Command {
 }
 
 func (options *ScanReleasedOptions) run(cmd *cobra.Command, _ []string) error {
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)
@@ -109,6 +110,7 @@ func scanZarfYamlCmd() *cobra.Command {
 }
 
 func (options *ScanZarfYamlOptions) run(cmd *cobra.Command, _ []string) error {
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)
@@ -192,6 +194,7 @@ func scanAndCompareCmd() *cobra.Command {
 }
 
 func (options *ScanAndCompareOptions) Run(cmd *cobra.Command, _ []string) error { //exposed for tests
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)

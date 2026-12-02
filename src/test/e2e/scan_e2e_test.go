@@ -209,6 +209,7 @@ func TestScanCommandsRejectBeta(t *testing.T) {
 			_, stderr, err := e2e.UDSPKDir(dir, "scan", name, "--output-directory", outputDir)
 			require.Error(t, err)
 			require.Contains(t, stderr, `scanning Zarf packages with apiVersion "zarf.dev/v1beta1" is unsupported`)
+			require.NotContains(t, stderr, "Usage:")
 			require.NoDirExists(t, outputDir)
 		})
 	}
