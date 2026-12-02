@@ -215,6 +215,19 @@ func TestScanCommandsRejectBeta(t *testing.T) {
 	}
 }
 
+func TestScanCommandsRejectExplicitEmptyPath(t *testing.T) {
+	dir := t.TempDir()
+	writeScanDefinition(t, dir, "zarf.gen.yaml", betaScanDefinition)
+
+	for _, name := range []string{"images", "last-released", "compare"} {
+		t.Run(name, func(t *testing.T) {
+			_, stderr, err := e2e.UDSPKDir(dir, "scan", name, "--output-directory", filepath.Join(dir, name), "--zarf-yaml-path", "")
+			require.Error(t, err)
+			require.Contains(t, stderr, "--zarf-yaml-path must not be empty")
+		})
+	}
+}
+
 func TestScanDefinitionLookup(t *testing.T) {
 	dir := t.TempDir()
 	writeScanDefinition(t, dir, "zarf.gen.yaml", betaScanDefinition)

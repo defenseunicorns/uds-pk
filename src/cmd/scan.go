@@ -649,8 +649,15 @@ func addScanReleasedFlags(cmd *cobra.Command, options *ScanReleasedOptions) {
 }
 
 func addCommonFlags(cmd *cobra.Command, options *CommonScanOptions) {
-	cmd.Flags().StringVarP(&options.ZarfYamlLocation, "zarf-yaml-path", "p", "", "Path to the Zarf definition (tries zarf.yaml before zarf.gen.yaml by default)")
+	const zarfYamlPathFlag = "zarf-yaml-path"
+	cmd.Flags().StringVarP(&options.ZarfYamlLocation, zarfYamlPathFlag, "p", "", "Path to the Zarf definition (tries zarf.yaml before zarf.gen.yaml by default)")
 	cmd.Flags().StringVarP(&options.OutputDirectory, "output-directory", "o", "", "Output directory")
 	cmd.Flags().BoolVar(&options.DevNoCleanUp, "dev-no-cleanup", false, "For development: do not clean up temporary files")
+	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if cmd.Flags().Changed(zarfYamlPathFlag) && options.ZarfYamlLocation == "" {
+			return fmt.Errorf("--%s must not be empty", zarfYamlPathFlag)
+		}
+		return nil
+	}
 	options.ExecCommand = utils.OsRunProcess
 }
