@@ -6,6 +6,7 @@ package utils
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	goyaml "github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
@@ -14,14 +15,35 @@ import (
 	"github.com/zarf-dev/zarf/src/api/v1beta1"
 )
 
+// ReadPackageDefinition reads the static or generated definition in dir, in that order.
+func ReadPackageDefinition(dir string) (path string, data []byte, err error) {
+	path = filepath.Join(dir, "zarf.yaml")
+	data, err = os.ReadFile(path)
+	if !os.IsNotExist(err) {
+		return path, data, err
+	}
+
+	path = filepath.Join(dir, "zarf.gen.yaml")
+	data, err = os.ReadFile(path)
+	if !os.IsNotExist(err) {
+		return path, data, err
+	}
+
+	templatePath := filepath.Join(dir, "zarf.tpl.yaml")
+	if info, statErr := os.Stat(templatePath); statErr == nil && info.Mode().IsRegular() {
+		return "", nil, fmt.Errorf("render %s with `zarf dev template`: %w", templatePath, err)
+	}
+	return "", nil, fmt.Errorf("no zarf.yaml or zarf.gen.yaml in %s: %w", dir, err)
+}
+
 func GetPackageName() (string, error) {
-	data, err := os.ReadFile("zarf.yaml")
+	path, data, err := ReadPackageDefinition(".")
 	if err != nil {
 		return "", err
 	}
 	pkg, err := ParsePackage(data)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("parse %s: %w", path, err)
 	}
 	switch pkg := pkg.(type) {
 	case *v1alpha1.ZarfPackage:

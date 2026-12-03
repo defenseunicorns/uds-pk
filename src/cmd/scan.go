@@ -21,6 +21,7 @@ import (
 	"github.com/google/go-github/v92/github"
 	"github.com/spf13/cobra"
 	"github.com/zarf-dev/zarf/src/api/v1alpha1"
+	"github.com/zarf-dev/zarf/src/api/v1beta1"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -80,6 +81,7 @@ func scanReleasedCmd() *cobra.Command {
 }
 
 func (options *ScanReleasedOptions) run(cmd *cobra.Command, _ []string) error {
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)
@@ -108,6 +110,7 @@ func scanZarfYamlCmd() *cobra.Command {
 }
 
 func (options *ScanZarfYamlOptions) run(cmd *cobra.Command, _ []string) error {
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)
@@ -191,6 +194,7 @@ func scanAndCompareCmd() *cobra.Command {
 }
 
 func (options *ScanAndCompareOptions) Run(cmd *cobra.Command, _ []string) error { //exposed for tests
+	cmd.SilenceUsage = true
 	ctx := cmd.Context()
 	log := Logger(&ctx)
 	verbose := Verbose(&ctx)
@@ -312,7 +316,7 @@ func ScanZarfYamlImages(zarfYamlScanOutDir string, options *CommonScanOptions, l
 	}
 
 	log.Debug("Temporary directory", slog.String("dir", tempDir))
-	flavorToImages := getImages(&pkg)
+	flavorToImages := getImages(pkg)
 	for flavor, images := range flavorToImages {
 		targetFlavorDir := path.Join(zarfYamlScanOutDir, flavor)
 		// TODO: cache image fetching and scanning so that we don't redo this on duplicates
@@ -374,7 +378,7 @@ func ScanReleased(ctx *context.Context, outDirectory string, options *ScanReleas
 		defer os.RemoveAll(tempDir) //nolint:errcheck
 	}
 
-	flavors := determineFlavors(&pkg)
+	flavors := determineFlavors(pkg)
 	log.Debug("Flavors", slog.Any("flavors", flavors))
 
 	flavorToSboms, err := fetchSbomsForFlavors(ctx, client, packageUrls, flavors, options.Fetch.RepoOwner, tempDir, log)
@@ -569,16 +573,35 @@ func determineRepositoryUrl(pkgName string, repoOwner string, prefix string, pat
 	return fmt.Sprintf("%s/%s", prefix, pkgName), nil
 }
 
-func parseZarfYaml(options *CommonScanOptions) (v1alpha1.ZarfPackage, error) {
-	data, err := os.ReadFile(options.ZarfYamlLocation)
+func parseZarfYaml(options *CommonScanOptions) (*v1alpha1.ZarfPackage, error) {
+	var data []byte
+	var err error
+	if options.ZarfYamlLocation == "" {
+		_, data, err = utils.ReadPackageDefinition(".")
+	} else {
+		data, err = os.ReadFile(options.ZarfYamlLocation)
+	}
 	if err != nil {
-		return v1alpha1.ZarfPackage{}, err
+		return nil, err
+	}
+	var header struct {
+		APIVersion string `yaml:"apiVersion"`
+	}
+	if err := yaml.Unmarshal(data, &header); err != nil {
+		return nil, err
+	}
+	switch header.APIVersion {
+	case "", v1alpha1.APIVersion:
+	case v1beta1.APIVersion:
+		return nil, fmt.Errorf("scanning Zarf packages with apiVersion %q is unsupported", header.APIVersion)
+	default:
+		return nil, fmt.Errorf("unsupported Zarf apiVersion %q", header.APIVersion)
 	}
 	var pkg v1alpha1.ZarfPackage
 	if err := yaml.Unmarshal(data, &pkg); err != nil {
-		return v1alpha1.ZarfPackage{}, err
+		return nil, err
 	}
-	return pkg, nil
+	return &pkg, nil
 }
 
 func getImages(pkg *v1alpha1.ZarfPackage) map[string][]string {
@@ -626,8 +649,15 @@ func addScanReleasedFlags(cmd *cobra.Command, options *ScanReleasedOptions) {
 }
 
 func addCommonFlags(cmd *cobra.Command, options *CommonScanOptions) {
-	cmd.Flags().StringVarP(&options.ZarfYamlLocation, "zarf-yaml-path", "p", "./zarf.yaml", "Path to the zarf.yaml file")
+	const zarfYamlPathFlag = "zarf-yaml-path"
+	cmd.Flags().StringVarP(&options.ZarfYamlLocation, zarfYamlPathFlag, "p", "", "Path to the Zarf definition (tries zarf.yaml before zarf.gen.yaml by default)")
 	cmd.Flags().StringVarP(&options.OutputDirectory, "output-directory", "o", "", "Output directory")
 	cmd.Flags().BoolVar(&options.DevNoCleanUp, "dev-no-cleanup", false, "For development: do not clean up temporary files")
+	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if cmd.Flags().Changed(zarfYamlPathFlag) && options.ZarfYamlLocation == "" {
+			return fmt.Errorf("--%s must not be empty", zarfYamlPathFlag)
+		}
+		return nil
+	}
 	options.ExecCommand = utils.OsRunProcess
 }

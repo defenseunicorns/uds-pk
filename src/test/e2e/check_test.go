@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -82,6 +84,26 @@ func TestCheckCommandTeam(t *testing.T) {
 	require.Contains(t, stderr, "no release necessary")
 	require.Contains(t, stderr, `Determined target repository repository="`+baseRegistryRepo+`/test"`)
 	require.NotContains(t, stderr, "/registry-path/myteam/")
+}
+
+func TestCheckCommandUsesGeneratedDefinitionInWorkingDirectory(t *testing.T) {
+	e2e.CreateSandboxDir(t)
+	defer e2e.CleanupSandboxDir(t)
+	const dir = "src/test/sandbox"
+	const generated = `apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: generated-test
+  version: flavorless-testing
+`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "zarf.gen.yaml"), []byte(generated), 0o644))
+	srv := mockRepositoryServer()
+	t.Cleanup(srv.Close)
+	baseRepo := srv.URL + "/registry-path"
+	stdout, stderr, err := e2e.UDSPKDir(dir, "release", "check", "--package", "dummy", "--dir", "..", "--base-repo", baseRepo, "--plain-http", "--boolean", "--verbose")
+	require.NoError(t, err, stdout, stderr)
+	require.Contains(t, stderr, `Determined target repository repository="`+baseRepo+`/generated-test"`)
+	require.Equal(t, "true\n", stdout)
 }
 
 func mockRepositoryServer() *httptest.Server {

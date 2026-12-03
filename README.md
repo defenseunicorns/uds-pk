@@ -106,13 +106,16 @@ bundles:
 
 ### Zarf API Versions
 
-Package release commands read names and update versions using the package's declared `zarf.dev/v1alpha1` or `zarf.dev/v1beta1` schema. An omitted `apiVersion` uses the alpha schema. `release update-yaml` retains the API version and supported package fields, including beta image objects, component imports, and chart values. It reserializes the definition, so formatting and comments are not preserved.
+`uds-pk` can release `v1alpha1` and `v1beta1` packages. If `apiVersion` is missing, it reads the file as `v1alpha1`.
 
-Release commands require a single package source document. Multi-document streams and standalone `ZarfComponentConfig` definitions are rejected. Beta image scanning, imported component resolution, and standalone component releases are outside this release support.
+When `release update-yaml` changes the version in `zarf.yaml`, it writes the file back using the same API version. Supported fields like image objects, component imports, and chart values carry over. The rewrite drops comments and original formatting.
+
+Release commands expect one package definition per file. They reject multi-document YAML and standalone `ZarfComponentConfig` files. Zarf resolves component imports when it builds the package.
+
 
 ### Custom Helm Chart Versions
 
-`uds-pk release update-yaml` updates the `version` field in each configured custom chart's `Chart.yaml`, in addition to `zarf.yaml`. It updates the version and matching local package source in `bundle/bundle.uds.hcl`, and the version and matching package ref in `bundle/uds-bundle.yaml`, when those files exist. If both formats are present, both are updated regardless of release mode. Errors preparing either bundle prevent changes to all files. Package-scoped updates with `--package` do not require a root bundle file and skip HCL bundles without a matching local package source. Define `charts` at the top level for charts owned by the root package or within a `packages` entry for charts owned by that package. Chart paths are relative to the release directory passed with `--dir`.
+`uds-pk release update-yaml` updates the `version` field in each configured custom chart's `Chart.yaml`. It updates the version and matching local package source in `bundle/bundle.uds.hcl`, and the version and matching package ref in `bundle/uds-bundle.yaml`, when those files exist. If both formats are present, both are updated regardless of release mode. Errors preparing either bundle prevent changes to all files. Package-scoped updates with `--package` do not require a root bundle file and skip HCL bundles without a matching local package source. Define `charts` at the top level for charts owned by the root package or within a `packages` entry for charts owned by that package. Chart paths are relative to the release directory passed with `--dir`.
 
 Each chart requires `path` and exactly one version source:
 
@@ -125,7 +128,7 @@ Without `--package`, `update-yaml` updates only top-level charts. With `--packag
 
 ### Multi-Package Support
 
-UDS Package Kit supports multiple packages in a single repository. The `packages` section in the YAML file allows you to define multiple packages, each with its own flavors configuration. The `name` field under `packages` specifies the package name, and the `path` field specifies the relative path to the directory with the package's `zarf.yaml`. Having both the top level `flavors` and `packages` is supported and encouraged. The top level `flavors` are used for the base package in the repo (the `zarf.yaml` at the root) and the `packages` section is used for any additional packages in the repo.
+UDS Package Kit supports multiple packages in a single repository. The `packages` section in the YAML file allows you to define multiple packages, each with its own flavors configuration. The `name` field under `packages` specifies the package name, and the `path` field specifies the relative path to the directory with the package definition. Having both the top level `flavors` and `packages` is supported and encouraged. The top level `flavors` are used for the base package in the repo (the definition at the root) and the `packages` section is used for any additional packages in the repo.
 
 To refer to a package in the `packages` section, you can use the `--package` flag when running the release command. For example:
 
