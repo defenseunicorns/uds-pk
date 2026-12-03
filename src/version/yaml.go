@@ -49,7 +49,9 @@ func UpdateYamls(flavor types.Flavor, path, releaseDir string, charts []types.Ch
 	}
 
 	updates := make([]fileUpdate, 0, len(chartUpdates)+len(bundleUpdates)+1)
-	updates = append(updates, zarfUpdate)
+	if zarfUpdate != nil {
+		updates = append(updates, *zarfUpdate)
+	}
 	updates = append(updates, bundleUpdates...)
 	updates = append(updates, chartUpdates...)
 
@@ -169,36 +171,50 @@ func UpdateBundleYAML(bundle types.Bundle, releaseDir string) error {
 	return nil
 }
 
-func prepareZarfYamlUpdate(flavor types.Flavor, releaseDir, path string) (fileUpdate, string, error) {
-	zarfPath := filepath.Join(releaseDir, path, "zarf.yaml")
-	data, mode, err := readFileWithMode(zarfPath)
+func prepareZarfYamlUpdate(flavor types.Flavor, releaseDir, path string) (*fileUpdate, string, error) {
+	zarfPath, data, err := utils.ReadPackageDefinition(filepath.Join(releaseDir, path))
 	if err != nil {
-		return fileUpdate{}, "", fmt.Errorf("read zarf %s: %w", zarfPath, err)
+		return nil, "", err
 	}
 	pkg, err := utils.ParsePackage(data)
 	if err != nil {
-		return fileUpdate{}, "", fmt.Errorf("parse zarf %s: %w", zarfPath, err)
+		return nil, "", fmt.Errorf("parse zarf %s: %w", zarfPath, err)
 	}
 	var packageName string
+	var packageVersion *string
 	switch pkg := pkg.(type) {
 	case *v1alpha1.ZarfPackage:
 		packageName = pkg.Metadata.Name
-		pkg.Metadata.Version = flavor.Version
+		packageVersion = &pkg.Metadata.Version
 	case *v1beta1.Package:
 		packageName = pkg.Metadata.Name
-		pkg.Metadata.Version = flavor.Version
+		packageVersion = &pkg.Metadata.Version
+	default:
+		return nil, "", fmt.Errorf("unsupported Zarf package type %T", pkg)
 	}
-	data, err = goyaml.Marshal(pkg)
-	if err != nil {
-		return fileUpdate{}, packageName, fmt.Errorf("marshal zarf %s: %w", zarfPath, err)
+	if filepath.Base(zarfPath) == "zarf.gen.yaml" {
+		if *packageVersion != flavor.Version {
+			return nil, "", fmt.Errorf("generated Zarf definition %s has metadata.version %q, expected %q (rerun zarf dev template with the selected release version)", zarfPath, *packageVersion, flavor.Version)
+		}
+		return nil, packageName, nil
 	}
 
-	return fileUpdate{
+	info, err := os.Stat(zarfPath)
+	if err != nil {
+		return nil, "", fmt.Errorf("read zarf %s: %w", zarfPath, err)
+	}
+	*packageVersion = flavor.Version
+	data, err = goyaml.Marshal(pkg)
+	if err != nil {
+		return nil, packageName, fmt.Errorf("marshal zarf %s: %w", zarfPath, err)
+	}
+
+	return &fileUpdate{
 		path:    zarfPath,
 		label:   "zarf.yaml",
 		version: flavor.Version,
 		content: data,
-		mode:    mode,
+		mode:    info.Mode(),
 	}, packageName, nil
 }
 

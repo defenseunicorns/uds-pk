@@ -5,12 +5,22 @@ package utils
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/zarf-dev/zarf/src/api/v1alpha1"
 	"github.com/zarf-dev/zarf/src/api/v1beta1"
 )
+
+func TestReadPackageDefinitionSuggestsRenderingTemplate(t *testing.T) {
+	dir := t.TempDir()
+	templatePath := filepath.Join(dir, "zarf.tpl.yaml")
+	require.NoError(t, os.WriteFile(templatePath, []byte("metadata: {version: '[[ .VERSION ]]'}\n"), 0o600))
+	_, _, err := ReadPackageDefinition(dir)
+	require.ErrorIs(t, err, os.ErrNotExist)
+	require.ErrorContains(t, err, "render "+templatePath+" with `zarf dev template`")
+}
 
 func TestGetPackageName(t *testing.T) {
 	for _, apiVersion := range []string{"", "zarf.dev/v1alpha1", "zarf.dev/v1beta1"} {

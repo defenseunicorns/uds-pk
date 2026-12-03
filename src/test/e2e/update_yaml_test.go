@@ -142,6 +142,96 @@ components:
 	}
 }
 
+func TestUpdateYamlCommandGeneratedBetaPackage(t *testing.T) {
+	const source = `apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: testing-package
+  version: "[[ .VERSION ]]"
+components:
+  - name: app
+    selector:
+      flavor: upstream
+    images:
+      - name: example.com/app:1.0.0
+`
+	const next = `uds {
+  bundle_api_version = "uds.dev/v1alpha1"
+}
+
+metadata {
+  name = "test-bundle"
+  version = "dev"
+}
+
+package "app" {
+  source = "../zarf-package-testing-package-${sys.arch}-dev.tar.zst"
+}
+`
+	const version = "2.0.0-uds.0"
+	const tag = version + "-upstream"
+	for _, renderedVersion := range []string{version, "1.0.0-uds.0"} {
+		t.Run(renderedVersion, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, subdir := range []string{"bundle", "chart", "packages/app"} {
+				require.NoError(t, os.MkdirAll(filepath.Join(dir, subdir), 0o755))
+			}
+			const templatePath = "packages/app/zarf.tpl.yaml"
+			const generatedPath = "packages/app/zarf.gen.yaml"
+			const nextPath = "bundle/bundle.uds.hcl"
+			const legacyPath = "bundle/uds-bundle.yaml"
+			const chartPath = "chart/Chart.yaml"
+			files := map[string]string{
+				templatePath:  source,
+				generatedPath: strings.Replace(source, "[[ .VERSION ]]", renderedVersion, 1),
+				nextPath:      next,
+				legacyPath:    "metadata:\n  name: test-bundle\n  version: dev\npackages:\n  - name: testing-package\n    ref: dev\n",
+				chartPath:     "apiVersion: v2\nname: app\nversion: dev\n",
+			}
+			for path, content := range files {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, path), []byte(content), 0o640))
+			}
+			e2e.CreatePackageReleaseConfig(t, dir, releaseTypes.Package{
+				Name:    "app-alias",
+				Path:    "packages/app",
+				Flavors: []releaseTypes.Flavor{{Name: "upstream", Version: version}},
+				Charts:  []releaseTypes.Chart{{Path: "chart", VersionFromFlavor: true}},
+			})
+
+			stdout, stderr, err := e2e.UDSPKDir(dir, "release", "update-yaml", "upstream", "--package", "app-alias")
+			if renderedVersion != version {
+				require.Error(t, err, stdout, stderr)
+				require.Contains(t, stderr, `metadata.version "`+renderedVersion+`", expected "`+version+`"`)
+				require.Contains(t, stderr, "zarf dev template")
+				for path, original := range files {
+					content, err := os.ReadFile(filepath.Join(dir, path))
+					require.NoError(t, err)
+					require.Equal(t, original, string(content), path)
+				}
+				return
+			}
+			require.NoError(t, err, stdout, stderr)
+			for _, path := range []string{templatePath, generatedPath} {
+				content, err := os.ReadFile(filepath.Join(dir, path))
+				require.NoError(t, err)
+				require.Equal(t, files[path], string(content), path)
+			}
+			var bundle uds.UDSBundle
+			require.NoError(t, e2e.LoadYaml(filepath.Join(dir, legacyPath), &bundle))
+			require.Equal(t, tag, bundle.Metadata.Version)
+			require.Equal(t, tag, bundle.Packages[0].Ref)
+			content, err := os.ReadFile(filepath.Join(dir, nextPath))
+			require.NoError(t, err)
+			want := strings.Replace(next, `version = "dev"`, `version = "`+tag+`"`, 1)
+			want = strings.Replace(want, `-dev.tar.zst`, `-`+tag+`.tar.zst`, 1)
+			require.Equal(t, want, string(content))
+			var chart map[string]any
+			require.NoError(t, e2e.LoadYaml(filepath.Join(dir, chartPath), &chart))
+			require.Equal(t, version, chart["version"])
+		})
+	}
+}
+
 func TestUpdateYamlCommandWithNextBundleOnly(t *testing.T) {
 	e2e.CreateSandboxDir(t, "bundle")
 	defer e2e.CleanupSandboxDir(t)
