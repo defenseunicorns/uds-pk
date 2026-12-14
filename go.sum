@@ -322,6 +322,8 @@ gitlab.com/gitlab-org/api/client-go/v3 v3.58.0 h1:RQU8PBFhzZdvWHNV1ltwgOyCsu6jol
 gitlab.com/gitlab-org/api/client-go/v3 v3.58.0/go.mod h1:8cuzgeUJzkVvaRvw57iZ8foGmL5q8GZXi4lHTiF5edY=
 gitlab.com/gitlab-org/api/client-go/v3 v3.61.1 h1:my4+e7uJtgd1N89ubSlmhcDyPpwnYXMw5Nwho5qRdkA=
 gitlab.com/gitlab-org/api/client-go/v3 v3.61.1/go.mod h1:Is/6fM43O2TplZsk87yWgTQmu+KtTlDGNyWyZf+3f2k=
+gitlab.com/gitlab-org/api/client-go/v3 v3.63.0 h1:XlAQ+w1/JCeMT8Qs6/DChh+YYCaAi+oGCsTUi7sZQD0=
+gitlab.com/gitlab-org/api/client-go/v3 v3.63.0/go.mod h1:JRH0Gln7L+cJ1yXdSTRKBKgdFUskvCog3Q5EpJBvh78=
 go.opencensus.io v0.21.0/go.mod h1:mSImk1erAIZhrmZN+AvHh14ztQfjbGwt4TtuofqLduU=
 go.opencensus.io v0.22.0/go.mod h1:+kGneAE2xo2IficOXnaByMWTGM9T73dGwxeWcUqIpI8=
 go.opencensus.io v0.22.2/go.mod h1:yxeiOL68Rb0Xd1ddK5vPZ/oVn4vY4Ynel7k9FzqtOIw=
