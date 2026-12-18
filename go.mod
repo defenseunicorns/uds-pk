@@ -16,9 +16,9 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/zarf-dev/zarf v1.1.1
+	github.com/zarf-dev/zarf v1.2.0
 	github.com/zclconf/go-cty v1.20.0
-	gitlab.com/gitlab-org/api/client-go/v3 v3.65.0
+	gitlab.com/gitlab-org/api/client-go/v3 v3.68.0
 	go.yaml.in/yaml/v4 v4.0.0
 	gopkg.in/op/go-logging.v1 v1.0.0-20160211212156-b2cb9fa56473
 )

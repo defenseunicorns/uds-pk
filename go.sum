@@ -332,6 +332,8 @@ github.com/zarf-dev/zarf v1.1.0 h1:tO8W1ACvJr6QP+0EWuiBRJeNBdSJrj/YlBtNvLihUwQ=
 github.com/zarf-dev/zarf v1.1.0/go.mod h1:BEhQ2IDr+OQsjdp+DGBi6mnOKuwZ6F6fOoMrAcTxYqo=
 github.com/zarf-dev/zarf v1.1.1 h1:rj7FOU8ygVWn8RwKFYU0Mon02vTJJP6NKxN3j6CCS24=
 github.com/zarf-dev/zarf v1.1.1/go.mod h1:T1M4/z6lNi4J8OYuMzbC4XRfR7f4sXZo+0rggt++0Uo=
+github.com/zarf-dev/zarf v1.2.0 h1:xIEOtFVEB5pqkdWjHIeUHUgMTXuCkhO+PxwzG1n2SnQ=
+github.com/zarf-dev/zarf v1.2.0/go.mod h1:RlcZb3cLtMgUGz48GXW+zZ0NxytJmoDdWyYwtXANqEs=
 github.com/zclconf/go-cty v1.20.0 h1:V2Mh9pu2xWPATCY7US3LnGBNSq/AAZDsqQZmmOAV7DI=
 github.com/zclconf/go-cty v1.20.0/go.mod h1:12W89jGn3JCOIQi7infWr9m80rOkb5RNYJqXMZcN4c8=
 github.com/zclconf/go-cty-debug v0.0.0-20240509010212-0d6042c53940 h1:4r45xpDWB6ZMSMNJFMOjqrGHynW3DIBuR2H9j0ug+Mo=
@@ -346,6 +348,8 @@ gitlab.com/gitlab-org/api/client-go/v3 v3.63.0 h1:XlAQ+w1/JCeMT8Qs6/DChh+YYCaAi+
 gitlab.com/gitlab-org/api/client-go/v3 v3.63.0/go.mod h1:JRH0Gln7L+cJ1yXdSTRKBKgdFUskvCog3Q5EpJBvh78=
 gitlab.com/gitlab-org/api/client-go/v3 v3.65.0 h1:Zv/DEdz/IXoex1Ki7CH+rJU6vFSQXOPxgXMNNTuJMzk=
 gitlab.com/gitlab-org/api/client-go/v3 v3.65.0/go.mod h1:JRH0Gln7L+cJ1yXdSTRKBKgdFUskvCog3Q5EpJBvh78=
+gitlab.com/gitlab-org/api/client-go/v3 v3.68.0 h1:E2UCaelxw18IcqoIrJCxOtUQw2NWDHw3RDI+PiSplBE=
+gitlab.com/gitlab-org/api/client-go/v3 v3.68.0/go.mod h1:JRH0Gln7L+cJ1yXdSTRKBKgdFUskvCog3Q5EpJBvh78=
 go.opencensus.io v0.21.0/go.mod h1:mSImk1erAIZhrmZN+AvHh14ztQfjbGwt4TtuofqLduU=
 go.opencensus.io v0.22.0/go.mod h1:+kGneAE2xo2IficOXnaByMWTGM9T73dGwxeWcUqIpI8=
 go.opencensus.io v0.22.2/go.mod h1:yxeiOL68Rb0Xd1ddK5vPZ/oVn4vY4Ynel7k9FzqtOIw=
